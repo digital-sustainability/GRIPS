@@ -1,4 +1,4 @@
-# GRIPS · AgenticSwissSPC
+# GRIPS
 
 GRIPS generates evidence-grounded sustainability criteria for Swiss public procurement. This repository contains the React/FastAPI application in [`implementation/`](implementation/) and the retrieval, generation, and evaluation services in [`rag_pipeline/`](rag_pipeline/).
 
