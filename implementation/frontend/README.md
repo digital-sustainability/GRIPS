@@ -120,47 +120,27 @@ frontend/
 └── README.md                      # This file
 ```
 
-## Quick Start
+## Quick start
 
-### With Docker (recommended)
+For Docker startup, follow the [repository quick start](../../README.md#quick-start). To develop the frontend with Vite while the backend stays in Docker, follow [Frontend development](../../README.md#frontend-development).
 
-```bash
-# From the root implementation directory
-docker-compose up -d frontend
-```
+Use Node.js 20.19+ on the 20.x line or Node.js 22.12+. Run npm commands from `implementation/frontend/`. The application uses the [FastAPI web backend](../backend/), which listens on port 5002 in the local Compose stack.
 
-The app will be available at http://localhost:5173 with hot reload enabled.
-
-### Without Docker
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-## Available Scripts
+## Available scripts
 
 | Command | Description |
-|---|---|
-| `npm run dev` | Start development server with HMR |
-| `npm run build` | Build for production |
-| `npm run preview` | Preview the production build locally |
+| --- | --- |
+| `npm ci` | Install dependencies from `package-lock.json` |
+| `npm run dev -- --port 5173 --strictPort` | Start Vite with hot reload |
+| `npm run build` | Write a production build to `dist/` |
+| `npm run preview -- --port 5173 --strictPort` | Serve the existing build locally after stopping the dev server |
 | `npm run lint` | Run ESLint |
 
-## Environment Variables
+Open [http://localhost:5173](http://localhost:5173) for local development and preview. Use the `admin` account and `ADMIN_PASS` configured for the backend.
 
-Create a `.env` file in the `frontend/` directory:
+## Environment variables
 
-```bash
-# Development
-VITE_API_URL=http://localhost:5002
-
-# Production (when served behind nginx)
-VITE_API_URL=/api
-```
-
-`config.js` reads `VITE_API_URL` and exports it for use across the app.
+Copy `.env.example` to `.env` in this directory. The local setting is `VITE_API_URL=http://localhost:5002`. The client builds requests such as `${VITE_API_URL}/api/auth/login`, so a separate backend URL should contain only its origin, without a path or trailing slash. Vite embeds `VITE_API_URL` in the build. Restart the development server or rebuild after changing it.
 
 ## Key Concepts
 

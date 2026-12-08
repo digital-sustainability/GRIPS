@@ -24,6 +24,26 @@ curl -fsS http://localhost:8000/health
 
 Open [the web interface](http://localhost:5173). Sign in as `admin` with the `ADMIN_PASS` you set before the first startup. The application creates that user on a fresh database. API docs are available for the [web backend](http://localhost:5002/docs) and [RAG service](http://localhost:8000/docs).
 
+## Frontend development
+
+The React/Vite frontend is in [`implementation/frontend/`](implementation/frontend/). Use Node.js 20.19+ on the 20.x line or Node.js 22.12+.
+
+With `implementation/.env` configured as above, run the backend and its dependencies in Docker. Stop the Compose frontend first if the full stack is already running, so Vite can use port 5173. From the repository root, run `docker compose -f implementation/docker-compose.yml stop frontend` to stop just that service.
+
+```bash
+# From the repository root
+docker compose -f implementation/docker-compose.yml up -d --build backend
+
+cd implementation/frontend
+test -f .env || cp .env.example .env
+npm ci
+npm run dev -- --port 5173 --strictPort
+```
+
+Open [http://localhost:5173](http://localhost:5173). The example sets `VITE_API_URL=http://localhost:5002`; use the backend origin without a trailing slash or `/api` suffix. The frontend appends `/api/…` to its requests. The backend allows the local frontend origin on port 5173.
+
+Run `npm run build` from `implementation/frontend/` to generate `dist/`. Vite reads `VITE_API_URL` at build time. See the [frontend README](implementation/frontend/README.md) for the preview command and source layout.
+
 ## Generate a catalog
 
 1. In the web interface, select a sector and upload one or more reference PDFs through the sector management page. Uploading there indexes the PDFs in OpenSearch for the selected sector. The cross-sector guidance category is available for shared reference documents.
