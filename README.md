@@ -96,8 +96,3 @@ docker compose down
 For a provider error, check your API credentials and whether the configured model is available to your account. The embedding dimension must match the OpenSearch index. Choose the embedding model before ingesting documents.
 
 See the [application README](implementation/README.md) for component details or the [pipeline README](rag_pipeline/README.md) for standalone RAG setup and API examples.
-
-## Source snapshots
-
-- Application · [`c32ad34`](https://github.com/MA-Niklas-Schmidt/implementation/tree/c32ad34e943426e671e04fc6dda00d1d0f77e529)
-- RAG pipeline · [`391db9a`](https://github.com/MA-Niklas-Schmidt/rag_pipeline/tree/391db9ad2056e41e8114a8c9c2356a83de161712)
