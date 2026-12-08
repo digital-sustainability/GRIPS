@@ -96,3 +96,7 @@ docker compose down
 For a provider error, check your API credentials and whether the configured model is available to your account. The embedding dimension must match the OpenSearch index. Choose the embedding model before ingesting documents.
 
 See the [application README](implementation/README.md) for component details or the [pipeline README](rag_pipeline/README.md) for standalone RAG setup and API examples.
+
+## Acknowledgement
+
+GRIPS is based on the master's thesis work of Niklas Schmidt ([@niklasschm1dt](https://github.com/niklasschm1dt)) at the University of Zurich. This project is supported by the Swiss National Science Foundation (SNSF) under grant no. 10000100. 
