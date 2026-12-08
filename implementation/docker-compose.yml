@@ -1,0 +1,180 @@
+# Shared base for rag-pipeline + rag-mcp-server.
+# Both services run from the same image; only the command differs.
+x-rag-base: &rag-base
+  image: rag-base:latest
+  build:
+    context: "../rag_pipeline"
+    dockerfile: Dockerfile
+  volumes:
+    - "../rag_pipeline:/app"
+    - /app/__pycache__
+  networks:
+    - rag-network
+  restart: unless-stopped
+
+services:
+  # ── Frontend ────────────────────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: rag-frontend
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      - VITE_API_URL=http://localhost:5002
+    networks:
+      - rag-network
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── Backend ─────────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: rag-backend
+    ports:
+      - "127.0.0.1:5002:5002"
+    volumes:
+      - ./backend:/app
+      - /app/__pycache__
+      - ../rag_pipeline/data/outputs:/app/rag_outputs:ro
+    environment:
+      - PORT=5002
+      - DATABASE_URL=sqlite:////app/data/app.db
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY in implementation/.env}
+      - JWT_SECRET_KEY=${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in implementation/.env}
+      - ADMIN_PASS=${ADMIN_PASS:?Set ADMIN_PASS in implementation/.env}
+      - JWT_ACCESS_TOKEN_EXPIRES=${JWT_ACCESS_TOKEN_EXPIRES:-3600}
+      - JWT_REFRESH_TOKEN_EXPIRES=${JWT_REFRESH_TOKEN_EXPIRES:-604800}
+      - BCRYPT_LOG_ROUNDS=${BCRYPT_LOG_ROUNDS:-12}
+      - CORS_ORIGINS=http://localhost:5173,http://localhost:3000,http://frontend:5173
+      - RAG_PIPELINE_URL=http://rag-pipeline:8000
+      - RAG_OUTPUTS_DIR=/app/rag_outputs
+      - PHOENIX_URL=http://phoenix:6006
+    stdin_open: true
+    tty: true
+    networks:
+      - rag-network
+    depends_on:
+      - rag-pipeline
+    restart: unless-stopped
+
+  # ── RAG Pipeline (FastAPI) ──────────────────────────────────────────────────
+  rag-pipeline:
+    <<: *rag-base
+    container_name: rag-pipeline
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - MCP_HOST=rag-mcp-server
+      - PHOENIX_ENABLED=${PHOENIX_ENABLED:-false}
+      - PHOENIX_ENDPOINT=http://phoenix:6006/v1/traces
+      - PHOENIX_PROJECT_NAME=rag-pipeline
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      - EMBEDDING_DIMENSIONS=${EMBEDDING_DIMENSIONS:-4096}
+      - VISION_MODEL=${VISION_MODEL:-anthropic/claude-haiku-4.5}
+      - RERANKER_MODEL=${RERANKER_MODEL:-cohere/rerank-4-pro}
+      - COORDINATOR_MODEL=${COORDINATOR_MODEL:-anthropic/claude-sonnet-4-5}
+      - CHECKER_MODEL=${CHECKER_MODEL:-anthropic/claude-haiku-4-5}
+      - EVALUATION_MODEL=${EVALUATION_MODEL:-anthropic/claude-haiku-4-5}
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+    depends_on:
+      - rag-mcp-server
+      - phoenix
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # ── MCP Server ──────────────────────────────────────────────────────────────
+  rag-mcp-server:
+    <<: *rag-base
+    container_name: rag-mcp-server
+    command: python start_servers.py
+    ports:
+      - "127.0.0.1:8005:8005"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PHOENIX_ENABLED=${PHOENIX_ENABLED:-false}
+      - PHOENIX_ENDPOINT=http://phoenix:6006/v1/traces
+      - PHOENIX_PROJECT_NAME=rag-pipeline
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      - EMBEDDING_DIMENSIONS=${EMBEDDING_DIMENSIONS:-4096}
+      - VISION_MODEL=${VISION_MODEL:-anthropic/claude-haiku-4.5}
+      - RERANKER_MODEL=${RERANKER_MODEL:-cohere/rerank-4-pro}
+      - COORDINATOR_MODEL=${COORDINATOR_MODEL:-anthropic/claude-sonnet-4-5}
+      - CHECKER_MODEL=${CHECKER_MODEL:-anthropic/claude-haiku-4-5}
+      - EVALUATION_MODEL=${EVALUATION_MODEL:-anthropic/claude-haiku-4-5}
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+      - OPENSEARCH_SEARCH_MODE=${OPENSEARCH_SEARCH_MODE:-hybrid}
+    depends_on:
+      - opensearch
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8005), timeout=5).close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ── OpenSearch (vector store) ────────────────────────────────────────────────
+  opensearch:
+    image: opensearchproject/opensearch:2.19.0
+    container_name: opensearch
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - plugins.ml_commons.native_memory_threshold=99
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    networks:
+      - rag-network
+    restart: unless-stopped
+    #todo remove this port exposure in production
+    ports:
+      - "127.0.0.1:9200:9200"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s | grep -q '\"status\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  # ── Arize Phoenix (observability UI) ────────────────────────────────────────
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    container_name: phoenix
+    ports:
+      - "127.0.0.1:6006:6006"  # UI + OTLP HTTP traces endpoint
+    volumes:
+      - phoenix-data:/root/.phoenix
+    networks:
+      - rag-network
+    restart: unless-stopped
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  phoenix-data:
+  opensearch-data:

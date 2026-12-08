@@ -1,0 +1,121 @@
+services:
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rag-fastapi
+    command: uvicorn main:app --host 0.0.0.0 --port 8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - MCP_HOST=mcp-server
+      - PHOENIX_ENABLED=${PHOENIX_ENABLED:-false}
+      - PHOENIX_ENDPOINT=http://phoenix:6006/v1/traces
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      - EMBEDDING_DIMENSIONS=${EMBEDDING_DIMENSIONS:-4096}
+      - VISION_MODEL=${VISION_MODEL:-anthropic/claude-haiku-4.5}
+      - RERANKER_MODEL=${RERANKER_MODEL:-cohere/rerank-4-pro}
+      - COORDINATOR_MODEL=${COORDINATOR_MODEL:-anthropic/claude-sonnet-4-5}
+      - CHECKER_MODEL=${CHECKER_MODEL:-anthropic/claude-haiku-4-5}
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - rag-network
+    depends_on:
+      - mcp-server
+      - phoenix
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rag-mcp-server
+    command: python start_servers.py
+    ports:
+      - "127.0.0.1:8005:8005"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - PHOENIX_ENABLED=${PHOENIX_ENABLED:-false}
+      - PHOENIX_ENDPOINT=http://phoenix:6006/v1/traces
+      - PHOENIX_PROJECT_NAME=rag-pipeline
+      - TAVILY_API_KEY=${TAVILY_API_KEY:-}
+      - OPENROUTER_API_KEY=${OPENROUTER_API_KEY:-}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-qwen/qwen3-embedding-8b}
+      - EMBEDDING_DIMENSIONS=${EMBEDDING_DIMENSIONS:-4096}
+      - VISION_MODEL=${VISION_MODEL:-anthropic/claude-haiku-4.5}
+      - RERANKER_MODEL=${RERANKER_MODEL:-cohere/rerank-4-pro}
+      - COORDINATOR_MODEL=${COORDINATOR_MODEL:-anthropic/claude-sonnet-4-5}
+      - CHECKER_MODEL=${CHECKER_MODEL:-anthropic/claude-haiku-4-5}
+      - OPENSEARCH_HOST=opensearch
+      - OPENSEARCH_PORT=9200
+      - OPENSEARCH_SEARCH_MODE=${OPENSEARCH_SEARCH_MODE:-cosine}
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    networks:
+      - rag-network
+    depends_on:
+      - opensearch
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8005), timeout=5).close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.0
+    container_name: rag-opensearch
+    environment:
+      - discovery.type=single-node
+      - DISABLE_SECURITY_PLUGIN=true
+      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
+      - plugins.ml_commons.native_memory_threshold=99
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    networks:
+      - rag-network
+    ports:
+      - "127.0.0.1:9200:9200"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s | grep -q '\"status\"'"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    container_name: phoenix
+    ports:
+      - "127.0.0.1:6006:6006"
+    volumes:
+      - phoenix-data:/root/.phoenix
+    networks:
+      - rag-network
+    restart: unless-stopped
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  phoenix-data:
+  opensearch-data:

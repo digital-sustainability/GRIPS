@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  # Development service
+  backend-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: backend-dev
+    ports:
+      - "5002:5002"
+    volumes:
+      - .:/app
+      - /app/__pycache__
+    environment:
+      - FLASK_ENV=development
+      - FLASK_DEBUG=1
+      - PORT=5002
+      - DATABASE_URL=sqlite:////app/data/app.db
+      - RAG_PIPELINE_URL=http://host.docker.internal:8000
+    stdin_open: true
+    tty: true
+
+  # Production service
+  backend-prod:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: backend-prod
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production

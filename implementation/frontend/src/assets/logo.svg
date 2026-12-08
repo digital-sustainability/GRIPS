@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+
+    <g transform="translate(100, 100)">
+        <path d="M-90, 40 L-40, -10 L10, 40 Z" fill="#337a89"/>
+        <path d="M-10, 40 L40, -20 L90, 40 Z" fill="#42B2C6"/>
+
+        <path d="M-90, 40 L-40, -10 L-10, 20 L-25, 30 L-35, 20 L-50, 30 L-70, 20 Z" fill="#89E4E4"/>
+        <path d="M-40, -10 L0, -60 L40, -10 L30, 0 L15, -15 L0, 0 L-15, -15 Z" fill="#89E4E4"/>
+        <path d="M40, -20 L90, 40 L-10, 40 Z" fill="#2A5759"  stroke-width="2"/>
+
+        <rect x="-10" y="-30" width="20" height="4" fill="white"/>
+        <rect x="-2" y="-38" width="4" height="20" fill="white"/>
+
+        <text x="0" y="80" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-weight="bold" font-size="34px" fill="#337a89">GRIPS</text>
+    </g>
+</svg>

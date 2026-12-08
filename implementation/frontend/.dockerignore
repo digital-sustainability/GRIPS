@@ -1,0 +1,21 @@
+node_modules
+npm-debug.log
+.git
+.gitignore
+README.md
+.env
+.DS_Store
+dist
+build
+.vscode
+.idea
+*.log
+
+# Graphify artifacts
+graphify-out/
+graphify-out/**
+
+# Docs and Claude config
+docs/
+.claude/
+.claude/**

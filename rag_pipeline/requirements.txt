@@ -1,0 +1,31 @@
+# Core
+python-multipart>=0.0.18
+fastmcp>=2.0.0,<3
+anthropic>=0.40.0
+openai>=1.50.0
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+
+# RAG — vector store + PDF parsing
+opensearch-py>=2.4.0
+docling>=2.0.0
+pypdf>=5.0.0  # fallback parser when Docling fails
+tiktoken>=0.7.0
+numpy>=1.26.0
+
+# Web / Verification
+httpx>=0.28.0
+beautifulsoup4>=4.12.0
+
+# Output
+pandas>=2.2.0
+openpyxl>=3.1.0
+
+# Observability (Phoenix Arize)
+arize-phoenix-otel>=0.6.0
+openinference-semantic-conventions>=0.1.0
+opentelemetry-instrumentation-httpx>=0.44b0
+
+# Dev
+python-dotenv>=1.0.0

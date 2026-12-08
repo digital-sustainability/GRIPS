@@ -1,0 +1,129 @@
+flowchart TD
+    %% ── Entry ───────────────────────────────────────────────────────────
+    CLIENT([Frontend / curl]) -->|"<b>PipelineRequest</b><br/>prompt: str<br/>doclist: list str"| API["POST /run-pipeline<br/>(FastAPI :8000)"]
+    API --> S1
+
+    %% ── Step 1: Parallel RAG Retrieval ──────────────────────────────────
+    S1["Step 1: _step_retrieve()"]
+    S1 -->|"query, topk"| IRAG["query_internal_rag()<br/>Toolbox + EU-GPP"]
+    S1 -->|"query, topk, docpath"| PRAG["query_pdf_rag()<br/>user-uploaded PDFs"]
+
+    IRAG -->|"<b>RagResult</b><br/>chunks: list RagChunk"| MERGE
+    PRAG -->|"<b>RagResult</b><br/>chunks: list RagChunk"| MERGE
+    MERGE["Merge + Deduplicate + Sort"] -->|"<b>MergedRagResult</b><br/>chunks: list RagChunk<br/>avg_similarity: float"| S2
+
+    %% ── Step 2: Intelligence Gate ───────────────────────────────────────
+    S2["Step 2: _step_gap_analysis()"]
+    S2 -->|"<b>GapAnalysis</b><br/>sufficient: bool<br/>avg_similarity: float<br/>reason: str"| GAP{sufficient?}
+
+    GAP -->|"yes"| S4
+    GAP -->|"no"| S3
+
+    %% ── Step 3: Web Search ──────────────────────────────────────────────
+    S3["Step 3: _step_websearch()"]
+    S3 -->|"query, max_results,<br/>search_depth"| WS_RAW["websearch_raw()<br/>Tavily - no LLM"]
+
+    WS_RAW -->|"<b>WebSearchRawResponse</b><br/>query: str<br/>results: list WebSearchResult"| ZERO_CHK{"0 results?"}
+    ZERO_CHK -->|"yes"| OPT_Q1["optimize_query()"] --> WS_RAW
+    ZERO_CHK -->|"no"| S4
+
+    %% ── Step 4: Extract Statements ──────────────────────────────────────
+    S4["Step 4: _step_extract()<br/>Claude extracts statement-source pairs"]
+    S4 -->|"<b>list StatementPair</b>"| PAIR_CHK{"pairs > 0?"}
+
+    PAIR_CHK -->|"no, retries left"| OPT_Q2["optimize_query()"]
+    OPT_Q2 --> WS_RAW2["websearch_raw()"] --> REEXTRACT["re-extract pairs"] --> PAIR_CHK
+    PAIR_CHK -->|"yes or exhausted"| S5
+
+    %% ── Step 5: Verification ────────────────────────────────────────────
+    S5["Step 5: _step_verify()"]
+    S5 -->|"list StatementPair<br/>as list dict"| CHK["verify_statement_pairs()<br/>routes by source_type"]
+
+    CHK -->|"source_type == web"| PING["PingChecker<br/>URL alive?"]
+    CHK -->|"source_type == pdf/internal"| PDF_CHK["PDFStatementChecker<br/>chunk grounds statement?"]
+
+    PING -->|"alive"| SEM["SemanticChecker<br/>page content matches?"]
+    PING -->|"dead"| REJ["Rejected"]
+    SEM -->|"match"| LLM_W["LLMChecker<br/>statement in text?"]
+    SEM -->|"no match"| REJ
+    LLM_W -->|"found"| ACC["Verified"]
+    LLM_W -->|"not found"| REJ
+
+    PDF_CHK -->|"grounded"| LLM_P["LLMChecker<br/>statement in chunk?"]
+    PDF_CHK -->|"not grounded"| REJ
+    LLM_P -->|"supported"| ACC
+    LLM_P -->|"not supported"| REJ
+
+    ACC -->|"<b>VerificationResult</b><br/>statement_true: true<br/>confidence: float"| VER_CHK
+    REJ -->|"<b>VerificationResult</b><br/>statement_true: false<br/>reason: str"| VER_CHK
+
+    VER_CHK{"verified >= threshold?"}
+    VER_CHK -->|"no, retries left"| OPT_Q3["optimize_query()"]
+    OPT_Q3 --> WS_SYNTH["websearch_with_synthesis()<br/>Tavily + Ollama"]
+    WS_SYNTH -->|"<b>WebSearchSynthesisResponse</b><br/>answer: str<br/>sources: list dict"| REEXTRACT2["re-extract pairs"] --> S5
+    VER_CHK -->|"yes or exhausted"| S6
+
+    %% ── Step 6 + 7: Persist and Format ──────────────────────────────────
+    S6["Step 6: _persist_verified()"]
+    S6 --> S7["Step 7: _step_format()<br/>ExcelFormatter + SchemaValidator"]
+    S7 -->|"<b>PipelineOutput</b><br/>excel_path: str<br/>verified_pairs: list VerificationResult<br/>total_pairs: int<br/>verified_count: int"| API
+    API --> CLIENT
+
+    %% ── Data Models (shared/schemas.py) ─────────────────────────────────
+    DM1("  <b>RagChunk</b>
+    chunk: str
+    cosine_similarity: float
+    source_type: SourceType
+    source_path: str?  ")
+
+    DM2("  <b>WebSearchResult</b>
+    title: str
+    url: str
+    content: str
+    score: float  ")
+
+    DM3("  <b>StatementPair</b>
+    pair_id: str
+    statement: str
+    source_type: SourceType
+    url: str?
+    chunk_text: str?
+    source_path: str?  ")
+
+    DM4("  <b>VerificationResult</b>
+    pair_id: str
+    statement: str
+    url: str?
+    source_path: str?
+    statement_true: bool
+    confidence: float?
+    reason: str?  ")
+
+    DM5("  <b>FailedSource</b>
+    url: str?
+    statement: str
+    reason: str  ")
+
+    DM6("  <b>SourceType</b>
+    internal | pdf | web  ")
+
+    %% ── Styling ─────────────────────────────────────────────────────────
+    classDef coord fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef rag fill:#e3f2fd,stroke:#1565c0,stroke-width:2px,color:#0d47a1
+    classDef web fill:#fff3e0,stroke:#e65100,stroke-width:2px,color:#bf360c
+    classDef check fill:#fce4ec,stroke:#c62828,stroke-width:2px,color:#b71c1c
+    classDef decision fill:#fff9c4,stroke:#f9a825,stroke-width:2px,color:#f57f17
+    classDef accept fill:#c8e6c9,stroke:#2e7d32,stroke-width:2px,color:#1b5e20
+    classDef reject fill:#ffcdd2,stroke:#c62828,stroke-width:2px,color:#b71c1c
+    classDef api fill:#e0f2f1,stroke:#00695c,stroke-width:2px,color:#004d40
+    classDef data fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#4a148c
+
+    class S1,S2,S3,S4,S5,S6,S7,MERGE,OPT_Q1,OPT_Q2,OPT_Q3,REEXTRACT,REEXTRACT2 coord
+    class IRAG,PRAG rag
+    class WS_RAW,WS_RAW2,WS_SYNTH web
+    class CHK,PING,SEM,LLM_W,LLM_P,PDF_CHK check
+    class GAP,ZERO_CHK,PAIR_CHK,VER_CHK decision
+    class ACC accept
+    class REJ reject
+    class API api
+    class DM1,DM2,DM3,DM4,DM5,DM6 data

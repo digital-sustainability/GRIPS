@@ -1,0 +1,15 @@
+{
+  "prompt_template_id": "default-rag-prompt",
+  "model_id": "google/gemini-3.1-flash-lite-preview",
+  "evaluation_model": "anthropic/claude-sonnet-5",
+  "config": {
+    "overrides": {
+      "coordinator_model": "google/gemini-3.1-flash-lite-preview",
+      "checker_model": "google/gemini-3.1-flash-lite-preview",
+      "generator_strategy": "standard",
+      "search_mode": "hybrid",
+      "use_reranker": true,
+      "rag_top_k": 35
+    }
+  }
+}

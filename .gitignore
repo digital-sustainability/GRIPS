@@ -1,0 +1,12 @@
+.env
+!.env.example
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+experiment-bundles/
+rag_pipeline/data/internal_docs/
+rag_pipeline/data/user_uploads/*
+!rag_pipeline/data/user_uploads/.gitkeep
+rag_pipeline/data/token_usage.json

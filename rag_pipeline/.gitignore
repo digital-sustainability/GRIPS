@@ -1,0 +1,13 @@
+.env
+data/chroma_db/
+data/outputs/
+__pycache__/
+*.pyc
+.DS_Store
+data/traces
+.idea/*
+graphify-out/
+data/table_images/
+data/sector_documents
+.venv
+/remember.md
